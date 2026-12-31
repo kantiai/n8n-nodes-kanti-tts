@@ -1,0 +1,56 @@
+{
+	"name": "n8n-nodes-kanti-tts",
+	"version": "1.1.0",
+	"description": "English text to speech inside n8n: 254 KB, voice included, no API key",
+	"license": "Apache-2.0",
+	"homepage": "https://kantiai.com/?utm_source=n8n&utm_medium=listing",
+	"keywords": [
+		"n8n-community-node-package",
+		"n8n",
+		"text-to-speech",
+		"tts",
+		"voice",
+		"speech",
+		"offline",
+		"kanti"
+	],
+	"author": {
+		"name": "Kanti AI",
+		"email": "desk@kantiai.com"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/kantiai/n8n-nodes-kanti-tts.git"
+	},
+	"scripts": {
+		"build": "n8n-node build",
+		"dev": "n8n-node dev",
+		"lint": "n8n-node lint",
+		"test": "npm run build && node test/proof.js",
+		"release": "n8n-node release",
+		"prepublishOnly": "n8n-node prerelease"
+	},
+	"files": [
+		"dist",
+		"NOTICE",
+		"CMUDICT-LICENSE"
+	],
+	"n8n": {
+		"n8nNodesApiVersion": 1,
+		"strict": true,
+		"credentials": [],
+		"nodes": [
+			"dist/nodes/KantiTts/KantiTts.node.js"
+		]
+	},
+	"devDependencies": {
+		"@n8n/node-cli": "1.7.5",
+		"eslint": "9.39.4",
+		"prettier": "3.8.3",
+		"release-it": "21.2.0",
+		"typescript": "5.9.3"
+	},
+	"peerDependencies": {
+		"n8n-workflow": "*"
+	}
+}

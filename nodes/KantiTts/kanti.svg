@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Kanti AI">
+  <rect width="1024" height="1024" rx="224" fill="#111827"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="90" stroke-linecap="round" stroke-linejoin="round">
+    <line x1="345" y1="295" x2="345" y2="729"/>
+    <line x1="598" y1="290" x2="375" y2="512"/>
+    <line x1="398" y1="490" x2="598" y2="734"/>
+  </g>
+  <g fill="#34D399">
+    <rect x="690" y="437" width="46" height="150" rx="23"/>
+    <rect x="768" y="362" width="46" height="300" rx="23"/>
+    <rect x="846" y="417" width="46" height="190" rx="23"/>
+  </g>
+</svg>

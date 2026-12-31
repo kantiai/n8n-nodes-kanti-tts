@@ -1,0 +1,18 @@
+name: Publish
+# Publishes to npm with a provenance statement, as n8n asks. Start: push a tag such as 1.1.0.
+# npm must trust this file: package settings on npmjs.com, Trusted Publishers, GitHub Actions,
+# owner kantiai, repository n8n-nodes-kanti-tts, workflow publish.yml.
+on:
+  push:
+    tags: ['*.*.*']
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions: {contents: read, id-token: write}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24, registry-url: 'https://registry.npmjs.org'}
+      - run: npm ci
+      - run: npx eslint nodes && npm test
+      - run: npm publish --provenance --access public --ignore-scripts
