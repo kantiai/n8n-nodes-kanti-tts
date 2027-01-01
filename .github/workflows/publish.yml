@@ -1,5 +1,6 @@
 name: Publish
-# Publishes to npm with a provenance statement, as n8n asks. Start: push a tag such as 1.1.0.
+# Publishes to npm with a provenance statement, as n8n asks, and makes the release page on GitHub.
+# Start: push a tag such as 1.1.0.
 # npm must trust this file: package settings on npmjs.com, Trusted Publishers, GitHub Actions,
 # owner kantiai, repository n8n-nodes-kanti-tts, workflow publish.yml.
 on:
@@ -16,3 +17,14 @@ jobs:
       - run: npm ci
       - run: npx eslint nodes && npm test
       - run: npm publish --provenance --access public --ignore-scripts
+  page: # The same package and its checksum on the release page.
+    runs-on: ubuntu-latest
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - run: npm ci && npx eslint nodes && npm test
+      - run: npm pack --ignore-scripts && sha256sum *.tgz | tee SHA256SUMS
+      - run: gh release create $GITHUB_REF_NAME *.tgz SHA256SUMS --title "n8n-nodes-kanti-tts $GITHUB_REF_NAME" --notes "$(awk -v v="## $GITHUB_REF_NAME" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md)"
+        env: {GH_TOKEN: "${{ github.token }}"}
