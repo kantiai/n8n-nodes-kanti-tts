@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1
+
+- The voice is Kanti Tiny 1.0.4. It reads dates, times, ranges, prices, units, fractions and web addresses better. The sound is the same.
+- The package is now under the MIT licence
+- The source of the voice is in the repository, in `source`
+
 ## 1.1.0
 
 - An AI Agent can use the node as a tool

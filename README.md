@@ -50,8 +50,10 @@ Runs on n8n for Node.js 20 and newer, on Linux, macOS and Windows. The node has 
 npm install && npm test
 ```
 
+To build the voice as well: `sh source/build.sh . && node scripts/embed.mjs kanti.wasm`.
+
 The test speaks 50 reference sentences and compares every sample.
 
 ## Licence
 
-Apache-2.0, with `NOTICE` and `CMUDICT-LICENSE`
+MIT. Kanti AI also offers the copy of the Kanti Tiny engine and voice in this package under it (`NOTICE`). The notice of the dictionary is in `CMUDICT-LICENSE`. `source` in the repository has the source of the voice.

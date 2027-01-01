@@ -1,7 +1,10 @@
 Kanti Tiny
 Copyright 2026 Kanti AI (https://kantiai.com)
 
-The pronunciation dictionary in engine/g2p_words_data.h is made from the CMU Pronouncing Dictionary,
+Kanti AI also offers the copy of the Kanti Tiny engine and voice in this package under the MIT licence (LICENSE).
+This is about this copy only. Kanti Tiny at https://github.com/kantiai/kanti-tts is under the Apache License, Version 2.0.
+
+The pronunciation dictionary in source/g2p_words_data.h is made from the CMU Pronouncing Dictionary,
 Copyright (C) 1993-2015 Carnegie Mellon University. Its licence is in CMUDICT-LICENSE and must travel with every copy.
 
 The voice was trained on speech made by Ming-3.0-tts-0.5B (MIT, Copyright (c) 2025 inclusionAI).

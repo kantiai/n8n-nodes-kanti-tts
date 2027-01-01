@@ -1,4 +1,4 @@
-The word tables in engine/g2p_words_data.h were learned from and checked against CMUdict (https://github.com/cmusphinx/cmudict).
+The word tables in source/g2p_words_data.h were learned from and checked against CMUdict (https://github.com/cmusphinx/cmudict).
 This notice must go with the source and with the documentation of any product that contains them.
 
 Copyright (C) 1993-2015 Carnegie Mellon University. All rights reserved.
