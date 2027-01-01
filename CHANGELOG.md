@@ -2,7 +2,7 @@
 
 ## 1.1.1
 
-- The voice is Kanti Tiny 1.0.4. It reads dates, times, ranges, prices, units, fractions and web addresses better. The sound is the same.
+- The voice is Kanti Tiny 1.0.4. It reads dates, times, ranges, prices, units, fractions and web addresses better. The sound is the same. It is 273 KB, up from 254 KB
 - The package is now under the MIT licence
 - The source of the voice is in the repository, in `source`
 

@@ -1,6 +1,6 @@
 # n8n-nodes-kanti-tts
 
-**Your workflow can talk.** Turn any text into a WAV file and send it to Telegram, Slack, WhatsApp or a phone call. The whole English voice is 254 KB and runs inside n8n: no API key, no price per character.
+**Your workflow can talk.** Turn any text into a WAV file and send it to Telegram, Slack, WhatsApp or a phone call. The whole English voice is 273 KB and runs inside n8n: no API key, no price per character.
 
 [![Three new orders came in this morning, says a small orange face](https://raw.githubusercontent.com/kantiai/n8n-nodes-kanti-tts/main/assets/card.png)](https://kantiai.com/?utm_source=n8n&utm_medium=listing)
 

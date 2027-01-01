@@ -1,7 +1,7 @@
 {
 	"name": "n8n-nodes-kanti-tts",
 	"version": "1.1.1",
-	"description": "English text to speech inside n8n: 254 KB, voice included, no API key",
+	"description": "English text to speech inside n8n: 273 KB, voice included, no API key",
 	"license": "MIT",
 	"homepage": "https://kantiai.com/?utm_source=n8n&utm_medium=listing",
 	"keywords": [
