@@ -10,7 +10,8 @@
 #else
 #define KF_SHUF(I, a, b, ...) __builtin_shuffle(a, b, (I){__VA_ARGS__})
 #endif
-typedef float kf_v4 __attribute__((vector_size(16), aligned(4), may_alias));
+typedef float kf_v4 __attribute__((vector_size(16)));
+typedef float kf_v4u __attribute__((vector_size(16), aligned(4), may_alias)); /* memory at any address, only behind a pointer: see kt_simd.inc */
 typedef int32_t kf_i4 __attribute__((vector_size(16)));
 /* w: weights, 16 outputs by 4 inputs (SSE2: by 2) at a time; s, b: scale and offset per output; block: how many steps fit in 16-bit sums */
 typedef struct { const kt_lin *src; const uint8_t *w; float *s, *b; int in, out, bias, block; } kt_flin;
@@ -28,7 +29,7 @@ static inline __attribute__((always_inline)) void kf_turn4(kf_v4 *o, const kf_v4
     o[0] = KF_SHUF(kf_i4, a, c, 0, 1, 4, 5); o[1] = KF_SHUF(kf_i4, a, c, 2, 3, 6, 7); o[2] = KF_SHUF(kf_i4, b, d, 0, 1, 4, 5); o[3] = KF_SHUF(kf_i4, b, d, 2, 3, 6, 7);
 }
 static inline __attribute__((always_inline)) void kf_turn(kf_v4 *o, const float *const *p, int i) {
-    kf_v4 r[4]; for (int k = 0; k < 4; k++) r[k] = *(const kf_v4 *)(const void *)(p[k] + i);
+    kf_v4 r[4]; for (int k = 0; k < 4; k++) r[k] = (kf_v4)*(const kf_v4u *)(const void *)(p[k] + i);
     kf_turn4(o, r);
 }
 /* source frame j out of its ring, reflected at both ends; 0 if silent */
@@ -51,27 +52,41 @@ typedef int32x4_t kf_m4;
 static int kf_sdot;
 static inline void kf4_narrow(int8_t *q, int32x4_t a, int32x4_t b, int32x4_t c, int32x4_t d) { vst1q_s8(q, vcombine_s8(vmovn_s16(vcombine_s16(vmovn_s32(a), vmovn_s32(b))), vmovn_s16(vcombine_s16(vmovn_s32(c), vmovn_s32(d))))); }
 #define EACH4(M) M(0) M(1) M(2) M(3)
-static void kf4_dot(const uint8_t *w8, int x0, int x1, int x2, int x3, int n, int block, int32_t (*d)[16]) {
-    const int8_t *w = (const int8_t *)w8, *x = kf_xq + x0;
-    if (kf_sdot) {                                                       /* clang forgets .arch_extension after each asm, so every one brings its own */
+/* With the dot product instruction. Only kf_cpu() switches this on */
 #define VARS(r) int32x4_t a##r = vdupq_n_s32(0), b##r = a##r, c##r = a##r, e##r = a##r;
-#define DOT(a, w, v, l) __asm__(".arch_extension dotprod\n\tsdot %0.4s, %1.16b, %2.4b[" #l "]" : "+w"(a) : "w"(w), "w"(v));
 #define ROW(r, l) DOT(a##r, wa, v##r, l) DOT(b##r, wb, v##r, l) DOT(c##r, wc, v##r, l) DOT(e##r, wd, v##r, l)
 #define STEP(l) { const int8x16_t wa = vld1q_s8(w), wb = vld1q_s8(w + 16), wc = vld1q_s8(w + 32), wd = vld1q_s8(w + 48); w += 64; ROW(0, l) ROW(1, l) ROW(2, l) ROW(3, l) }
 #define ROWS(x) const int8x16_t v0 = vld1q_s8(x), v1 = vld1q_s8(x + x1), v2 = vld1q_s8(x + x2), v3 = vld1q_s8(x + x3);
 #define OUT(r) vst1q_s32(d[r], a##r); vst1q_s32(d[r] + 4, b##r); vst1q_s32(d[r] + 8, c##r); vst1q_s32(d[r] + 12, e##r);
-        EACH4(VARS)
-        for (; n > 3; n -= 4, x += 16) { ROWS(x) STEP(0) STEP(1) STEP(2) STEP(3) }
-        if (n) { ROWS(x) STEP(0) if (n > 1) STEP(1) if (n > 2) STEP(2) }
-        EACH4(OUT)
+#define SDOT EACH4(VARS) \
+    for (; n > 3; n -= 4, x += 16) { ROWS(x) STEP(0) STEP(1) STEP(2) STEP(3) } \
+    if (n) { ROWS(x) STEP(0) if (n > 1) STEP(1) if (n > 2) STEP(2) } \
+    EACH4(OUT)
+#if __clang_major__ >= 17                                                /* in place. clang forgets .arch_extension after each asm, so every one brings its own */
+#define DOT(a, w, v, l) __asm__(".arch_extension dotprod\n\tsdot %0.4s, %1.16b, %2.4b[" #l "]" : "+w"(a) : "w"(w), "w"(v));
+#else                                                                    /* a function made for such processors: many assemblers of gcc refuse the instruction anywhere else, and older clang does not know .arch_extension dotprod */
+#ifdef __clang__
+#define DOT(a, w, v, l) __asm__("sdot %0.4s, %1.16b, %2.4b[" #l "]" : "+w"(a) : "w"(w), "w"(v));
+#define KF_SDOT "dotprod"
+#else
+#define DOT(a, w, v, l) a = vdotq_laneq_s32(a, w, v, l);
+#define KF_SDOT "arch=armv8.2-a+dotprod"
+#endif
+__attribute__((target(KF_SDOT)))
+static void kf4_sdot(const int8_t *w, const int8_t *x, int x1, int x2, int x3, int n, int32_t (*d)[16]) { SDOT }
+#undef SDOT
+#define SDOT kf4_sdot(w, x, x1, x2, x3, n, d);
+#endif
+static void kf4_dot(const uint8_t *w8, int x0, int x1, int x2, int x3, int n, int block, int32_t (*d)[16]) {
+    const int8_t *w = (const int8_t *)w8, *x = kf_xq + x0;
+    if (kf_sdot) { SDOT return; }
+#undef SDOT
 #undef VARS
 #undef ROW
 #undef ROWS
 #undef STEP
 #undef DOT
 #undef OUT
-        return;
-    }
     const int r4[4] = {0, x1, x2, x3}; memset(d, 0, 64 * sizeof(int32_t));
     for (int e; n > 0; n -= e, w += 64 * e, x += 4 * e) {
         e = n < block ? n : block;
@@ -149,7 +164,7 @@ static void kf_cpu(void) {}
 #include <cpuid.h>
 typedef __m128i kf_m4;
 /* through memory: loads are cheaper here than taking a vector apart */
-#define KF_PLACES(i, v) int32_t i[KF_W] __attribute__((aligned(32))); *(vi *)(void *)i = v; __asm__("" : "+m"(i))
+#define KF_PLACES(i, v) int32_t i[KF_W] __attribute__((aligned(32))); PUTI(i, v); __asm__("" : "+m"(i))
 #define KF_BIAS 1                                                       /* weights plus 4 or 8, so that they are unsigned; the sum of the inputs takes it out again */
 static int kf_avx2;
 #define KF_STEP (kf_avx2 ? 4 : 2)

@@ -9,15 +9,27 @@
 #define vm F(vm)
 #define vd F(vd)
 #define vs F(vs)
+#define vfu F(vfu)
+#define viu F(viu)
+#define vsu F(vsu)
 #define FN KF_TARGET static
 #define FI KF_TARGET static inline __attribute__((always_inline, unused))
-typedef float vf __attribute__((vector_size(4 * KF_W), aligned(4), may_alias));
-typedef int32_t vi __attribute__((vector_size(4 * KF_W), aligned(4), may_alias));
-typedef uint32_t vm __attribute__((vector_size(4 * KF_W), aligned(4), may_alias));
+/* Values are plain vectors: variables, arguments and results have only these types */
+typedef float vf __attribute__((vector_size(4 * KF_W)));
+typedef int32_t vi __attribute__((vector_size(4 * KF_W)));
+typedef uint32_t vm __attribute__((vector_size(4 * KF_W)));
 typedef double vd __attribute__((vector_size(4 * KF_W)));
-typedef int16_t vs __attribute__((vector_size(2 * KF_W), aligned(2), may_alias));
-#define VF(p) (*(const vf *)(const void *)(p))
-#define PUT(p, v) (*(vf *)(void *)(p) = (v))
+typedef int16_t vs __attribute__((vector_size(2 * KF_W)));
+/* Memory at any address, only ever behind a pointer. gcc 13.1 and 14 to 16 for 64-bit ARM stop with an internal error when a function takes or returns such a type */
+typedef float vfu __attribute__((vector_size(4 * KF_W), aligned(4), may_alias));
+typedef int32_t viu __attribute__((vector_size(4 * KF_W), aligned(4), may_alias));
+typedef int16_t vsu __attribute__((vector_size(2 * KF_W), aligned(2), may_alias));
+#define VF(p) ((vf)*(const vfu *)(const void *)(p))
+#define VI(p) ((vi)*(const viu *)(const void *)(p))
+#define VS(p) ((vs)*(const vsu *)(const void *)(p))
+#define PUT(p, v) (*(vfu *)(void *)(p) = (vfu)(v))
+#define PUTI(p, v) (*(viu *)(void *)(p) = (viu)(v))
+#define PUTS(p, v) (*(vsu *)(void *)(p) = (vsu)(v))
 #if KF_W == 8
 #define ALL(x) {x, x, x, x, x, x, x, x}
 #define REV(a) KF_SHUF(vi, a, a, 7, 6, 5, 4, 3, 2, 1, 0)
@@ -87,18 +99,18 @@ FN void F(quant)(const float *X, int J, int n, int xs, const float *tops) {
 }
 FN void F(lin)(const kt_lin *src, const float *X, int J, int xs, float *Y, int ys, int gelu, float *tops) {
     const kt_flin *l = kf_find(src); const int st = P16(l->in), n = (l->in + 3) / 4; int32_t d[4][16] __attribute__((aligned(32))); float t[16];
-    F(quant)(X, J, l->in, xs, tops); vf high[KW]; for (int j = 0; j < J; j++) high[j] = F(all)(1e-20f);
+    F(quant)(X, J, l->in, xs, tops); float high[KW][KF_W]; for (int j = 0; j < J; j++) PUT(high[j], F(all)(1e-20f));
     KF_WIDEN(J * st);
     for (int o = 0; o < l->out; o += 16) for (int j = 0; j < J; j += 4) {
         const int k = J - j < 4 ? J - j : 4;
         F(dot)(l->w + o * n * 4, j * st, k > 1 ? st : 0, k > 2 ? 2 * st : 0, k > 3 ? 3 * st : 0, n, l->block, d);
         for (int r = 0; r < k; r++) {
             const vf sx = F(all)(kf_sx[j + r]); const vi off = F(alli)(KF_BIAS * l->bias * kf_sum[j + r]); float *y = o + 16 <= l->out ? Y + (j + r) * ys + o : t;
-            for (int i = 0; i < 16; i += KF_W) { vf v = F(flt)(*(const vi *)(const void *)(d[r] + i) - off) * (sx * VF(l->s + o + i)) + VF(l->b + o + i); if (gelu) { v = F(gelu)(v); high[j + r] = F(max)(F(abs)(v), high[j + r]); } PUT(y + i, v); }
+            for (int i = 0; i < 16; i += KF_W) { vf v = F(flt)(VI(d[r] + i) - off) * (sx * VF(l->s + o + i)) + VF(l->b + o + i); if (gelu) { v = F(gelu)(v); PUT(high[j + r], F(max)(F(abs)(v), VF(high[j + r]))); } PUT(y + i, v); }
             if (y == t) memcpy(Y + (j + r) * ys + o, t, (size_t)(l->out - o) * sizeof *t);
         }
     }
-    if (gelu) for (int j = 0; j < J; j++) tops[j] = F(top)(high[j]);
+    if (gelu) for (int j = 0; j < J; j++) tops[j] = F(top)(VF(high[j]));
 }
 
 /* ---- the passes. Layer norm of J rows, then x * g + b (b may be NULL); eight rows are summed side by side, each in its own order */
@@ -138,8 +150,8 @@ FN void F(pass)(const kt_stack *S, const kt_pass *p, const float *x, float *y, i
         const V b1r = x1r * w1r - x1i * w1i, b1i = x1r * w1i + x1i * w1r, b2r = x2r * w2r - x2i * w2i, b2i = x2r * w2i + x2i * w2r, b3r = x3r * w3r - x3i * w3i, b3i = x3r * w3i + x3i * w3r; \
         const V t0r = a0r + b2r, t0i = a0i + b2i, t1r = a0r - b2r, t1i = a0i - b2i, t2r = b1r + b3r, t2i = b1i + b3i, t3r = b1r - b3r, t3i = b1i - b3i; \
         V##_(pr) = t0r + t2r; V##_(pi) = t0i + t2i; V##_(pr + 2 * q) = t0r - t2r; V##_(pi + 2 * q) = t0i - t2i; V##_(pr + q) = t1r + t3i; V##_(pi + q) = t1i - t3r; V##_(pr + 3 * q) = t1r - t3i; V##_(pi + 3 * q) = t1i + t3r; }
-#define kf_v4_(p) (*(kf_v4 *)(void *)(p))
-#define vf_(p) (*(vf *)(void *)(p))
+#define kf_v4_(p) (*(kf_v4u *)(void *)(p))
+#define vf_(p) (*(vfu *)(void *)(p))
 FN void F(fft)(float *sr, float *si, float *re, float *im) {
     enum { N4 = NFFT / 4 };
     for (int k = 0; k < N4; k += 4) {
@@ -167,7 +179,7 @@ FI void F(join)(const float *Ar, const float *Ai, const float *Br, const float *
 FN void F(source)(int i0, int i1, int s0, int s1) {
     const float f0 = hz[i0 & 255], f1 = hz[i1 & 255]; const int u0 = vu[i0 & 255], u1 = vu[i1 & 255], n = s1 - s0, at = (s0 + HOP / 2) % HOP;
     float f[HOP + 8]; int32_t ph[HOP + 8]; int16_t sh[HOP + 8];
-    for (int i = 0; i < n; i += KF_W) { const vf v = F(all)(f0) + F(all)(f1 - f0) * VF(kf_hop + at + i), lo = F(all)(40.0f), x = F(pick)(v < lo, lo, v); PUT(f + i, x); *(vi *)(void *)(ph + i) = F(round)(x * F(all)(2796.20264f)) << 6; }
+    for (int i = 0; i < n; i += KF_W) { const vf v = F(all)(f0) + F(all)(f1 - f0) * VF(kf_hop + at + i), lo = F(all)(40.0f), x = F(pick)(v < lo, lo, v); PUT(f + i, x); PUTI(ph + i, F(round)(x * F(all)(2796.20264f)) << 6); }
     uint32_t p = Q.ph, rs = Q.rs;
     for (int i = 0; i < n; i++) { p += (uint32_t)ph[i]; ph[i] = (int32_t)p; rs = rs * 1664525u + 1013904223u; r_sn[(s0 + i) & KT_SRC_MASK] = (int16_t)((int32_t)rs >> 16); }
     Q.ph = p; Q.rs = rs;
@@ -177,7 +189,7 @@ FN void F(source)(int i0, int i1, int s0, int s1) {
     int lo = 1, hi; while (lo < 120 && b * (float)(lo + 1) <= 11000.0f) lo++;
     hi = lo; while (hi < 120 && a * (float)(hi + 1) <= 11000.0f) hi++;
     for (int i = 0; i < n; i += KF_W) {
-        const vf x = VF(f + i), w = VF(kf_hop + at + i); const vi P = *(const vi *)(const void *)(ph + i), h = (P >> 1) & F(alli)(0x7FFFFFFF);
+        const vf x = VF(f + i), w = VF(kf_hop + at + i); const vi P = VI(ph + i), h = (P >> 1) & F(alli)(0x7FFFFFFF);
         vi K = F(alli)(lo); for (int k = lo + 1; k <= hi; k++) K -= (vi)(x * F(all)((float)k) <= F(all)(11000.0f));
         const vf fK = F(flt)(K), half = F(all)(0.5f) * fK, c = F(all)(1.5f); vf y = (vf)(F(alli)(0x5F3759DF) - (((vi)fK >> 1) & F(alli)(0x7FFFFFFF)));
         for (int k = 0; k < 3; k++) y = y * (c - half * y * y);
@@ -185,20 +197,20 @@ FN void F(source)(int i0, int i1, int s0, int s1) {
         const vm hK = (vm)h * (vm)K; const vf main = F(s32)((vi)hK) * F(s32)((vi)(hK + (vm)h)) * q,     /* wraps round, as in kt.c */
                  small = F(flt)(P) * F(all)(1.46291804e-9f) * F(flt)((K * (K + 1)) >> 1);
         vf v = F(pick)(d > F(all)(1e-3f), main, small); v *= y * F(all)(SRC) * (F(all)((float)u0) + F(all)((float)(u1 - u0)) * w);
-        *(vs *)(void *)(sh + i) = __builtin_convertvector(F(round)(v * F(all)(0.5f)), vs);
+        PUTS(sh + i, __builtin_convertvector(F(round)(v * F(all)(0.5f)), vs));
     }
     for (int i = 0; i < n; i++) r_sh[(s0 + i) & KT_SRC_MASK] = sh[i];
 }
 /* windowed source frame */
 FI void F(fill)(const int16_t *s, float g, float *dst) {
-    for (int i = 0; i < WIN; i += KF_W) PUT(dst + i, __builtin_convertvector(*(const vs *)(const void *)(s + i), vf) * F(all)(g) * VF(g_win + i));
+    for (int i = 0; i < WIN; i += KF_W) PUT(dst + i, __builtin_convertvector(VS(s + i), vf) * F(all)(g) * VF(g_win + i));
 }
 FN void F(emit)(int j) {
     const int s = j * HOP - WIN / 2; if (j < 4 || j > Q.T || s + HOP > Q.n - Q.rest) { emit(j); return; }
     int16_t pcm[HOP];
     for (int i = 0; i < HOP; i += KF_W) {
         vi c = F(round)(VF(g_ola + i) * F(all)(1.0f / 1.5f) * F(all)(KT_GAIN * 32768.0f)); const vi hi = F(alli)(32767), lo = F(alli)(-32768);
-        c = (vi)F(pick)(c > hi, (vf)hi, (vf)c); c = (vi)F(pick)(c < lo, (vf)lo, (vf)c); *(vs *)(void *)(pcm + i) = __builtin_convertvector(c, vs);
+        c = (vi)F(pick)(c > hi, (vf)hi, (vf)c); c = (vi)F(pick)(c < lo, (vf)lo, (vf)c); PUTS(pcm + i, __builtin_convertvector(c, vs));
     }
     Q.out(pcm, HOP, Q.user); Q.done += HOP;
     memmove(g_ola, g_ola + HOP, (WIN - HOP) * sizeof(float)); memset(g_ola + WIN - HOP, 0, HOP * sizeof(float));
@@ -264,7 +276,11 @@ FN void F(sound)(int j0, int n, int last, const float *C) {
 #undef ALL
 #undef REV
 #undef VF
+#undef VI
+#undef VS
 #undef PUT
+#undef PUTI
+#undef PUTS
 #undef FLY
 #undef vf_
 #undef vf
@@ -272,6 +288,9 @@ FN void F(sound)(int j0, int n, int last, const float *C) {
 #undef vm
 #undef vd
 #undef vs
+#undef vfu
+#undef viu
+#undef vsu
 #undef FN
 #undef FI
 #undef F
