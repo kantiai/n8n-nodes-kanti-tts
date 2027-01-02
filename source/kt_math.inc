@@ -26,6 +26,7 @@ static void tables(void) {
     for (int i = 0; i <= GELU_N; i++) { const float u = -6.0f + (float)i * 0.015625f, z = 0.797884561f * (u + 0.044715f * u * u * u); float e = z > 9.0f ? 1.0f : 0.0f; if (z <= 9.0f && z > -30.0f) { const float q = f_exp(2.0f * z); e = q * f_recip(q + 1.0f); } g_gelu[i] = u * e; }
 }
 static float g_fr[NFFT], g_fi[NFFT];
+#ifndef KT_FAST
 /* forward transform in place, base-4 digit-reversed input; inverse = forward with real and imaginary parts swapped by the caller */
 static void fftn(float *re, float *im) {
     static uint16_t rv[NFFT]; if (!rv[1]) for (int i = 0; i < NFFT; i++) { int j = 0, v = i; for (int d = 0; d < 5; d++) { j = j << 2 | (v & 3); v >>= 2; } rv[i] = (uint16_t)j; }
@@ -56,3 +57,4 @@ static void join2(const float *Ar, const float *Ai, const float *Br, const float
     for (int k = 0; k < NFFT; k++) { const int m = k < NB ? k : NFFT - k; float ai = 0.0f, bi = 0.0f; if (Ai && m && m < NB - 1) { ai = k < NB ? Ai[m] : -Ai[m]; bi = k < NB ? Bi[m] : -Bi[m]; } g_fr[k] = Ar[m] - bi; g_fi[k] = ai + Br[m]; }
     fftn(g_fi, g_fr);
 }
+#endif

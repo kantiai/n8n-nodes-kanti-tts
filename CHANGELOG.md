@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.2
+
+- The voice is Kanti Tiny 1.1.1. It sounds the same and is made about ten times faster: in our test on an Apple M4, 114 times as fast as you hear it
+- It is 332 KB, up from 273 KB, and uses 0.9 MB more memory
+
 ## 1.1.1
 
 - The voice is Kanti Tiny 1.0.4. It reads dates, times, ranges, prices, units, fractions and web addresses better. The sound is the same. It is 273 KB, up from 254 KB

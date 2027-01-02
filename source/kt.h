@@ -3,8 +3,8 @@
 #define KT_H
 #include <stdint.h>
 /* Kanti Tiny voice engine 2 (24 kHz, text to PCM), pure C99, no malloc. Build with -DKT_WEIGHTS='"kt_weights.h"' -ffp-contract=off.
- * This copy has only the code that the browser and Node need: no chip code, no vector kernels. */
-#define KT_VERSION "1.0.4"
+ * This copy has the code that computers, the browser and Node need, and no chip code. kt_fast.inc is on by itself with -msimd128. */
+#define KT_VERSION "1.1.1"
 #ifndef KT_MAX_TOK
 #define KT_MAX_TOK 256          /* phonemes per piece; longer text is split at punctuation or a space */
 #endif

@@ -9,3 +9,6 @@ Copyright (C) 1993-2015 Carnegie Mellon University. Its licence is in CMUDICT-LI
 
 The voice was trained on speech made by Ming-3.0-tts-0.5B (MIT, Copyright (c) 2025 inclusionAI).
 Kokoro 82M (Apache-2.0) was used to time the training clips. No code or weights of either are included.
+
+The fast paths of the engine (source/kt_fast.inc, source/kt_simd.inc) follow speed ideas from Kanti Blood by fspecii
+(https://github.com/fspecii/kanti-blood) and from Warp by Chuanqi Sun (https://github.com/chuanqisun/warp-tts). No code of theirs is in this package.
